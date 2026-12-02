@@ -16,7 +16,8 @@ streaks shows how the week went.
 | `supabase/` — database and sync | Done: schema, row-level security, one-timer-per-user index, live sync |
 | Reminders when the app is closed | Done: `reminders` edge function on a 1-minute schedule, web push, service worker |
 | Daily summaries | Done: the app saves each finished day's score and bank numbers |
-| Pinned start times, Google/Apple sign-in | Next |
+| Google sign-in | Done: "Continue with Google" next to the email link |
+| Pinned start times, Apple sign-in | Next |
 | `apps/mobile` — Expo app | Later |
 
 ## Repo layout
@@ -57,8 +58,26 @@ the browser. Settings → "Load" fills it with a sample week to explore.
    project URL and anon key from **Project Settings → API**.
 4. In **Authentication → URL Configuration**, set the Site URL to where the app
    runs (`http://localhost:5173` while developing).
-5. Restart `npm run dev`. You'll sign in with an emailed link, and timers sync
+5. Restart `npm run dev`. You can sign in with an emailed link, and timers sync
    live across every device signed in to the same account.
+
+### Turn on "Continue with Google" (optional)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials),
+   create a project, set up the **OAuth consent screen** (External, app name
+   Wakeworth), then **Create credentials → OAuth client ID → Web application**.
+2. Under **Authorized redirect URIs**, add
+   `https://<your-project-ref>.supabase.co/auth/v1/callback`
+   (Supabase shows the exact URL on its Google provider page).
+3. In Supabase, **Authentication → Sign In / Providers → Google**: turn it on
+   and paste the client ID and client secret.
+4. In **Authentication → URL Configuration**, make sure every address the app
+   runs on is allowed: `http://localhost:5173` while developing, plus your
+   deployed URL.
+
+Someone who signs in with Google and with an email link using the same address
+gets one account. Until Google is set up in Supabase, the button shows an error
+and email sign-in still works.
 
 ### Turn on reminders when the app is closed (optional)
 

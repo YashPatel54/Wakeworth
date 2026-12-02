@@ -190,3 +190,8 @@ td.changed input { background: light-dark(#d6e8ff, #123a66); }
   .hbar { grid-template-columns: 90px minmax(0, 1fr) 80px; }
   .days.eight > div { font-size: 11px; }
 }
+
+/* ---------- sign in ---------- */
+.btn.google { background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.divider { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--ink2); font-size: 13px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ISODate, SleepLog, Tier, Weekday } from '@wakeworth/core';
-import { cloudConfigured, createCloudRepo, supabase } from './cloud';
+import { authErrorFromUrl, cleanAuthParams, cloudConfigured, createCloudRepo, supabase } from './cloud';
 import { createLocalRepo } from './local';
 import { applyAll } from './mutations';
 import { PRESETS, presetToData, sampleData } from './templates';
@@ -56,9 +56,15 @@ class Store {
   async boot() {
     if (!cloudConfigured) return this.start(createLocalRepo(), null);
     const auth = supabase().auth;
+    const signInError = authErrorFromUrl();
+    // Also finishes a sign-in that just redirected back here (Google or email link).
     const { data } = await auth.getSession();
+    cleanAuthParams();
     if (data.session) await this.start(createCloudRepo(data.session.user.id), data.session.user.email ?? null);
-    else this.set({ status: 'signedOut' });
+    else {
+      this.set({ status: 'signedOut' });
+      if (signInError) this.toast(`Sign-in didn't finish: ${signInError}`);
+    }
     auth.onAuthStateChange((_event, session) => {
       if (session && this.state.email !== (session.user.email ?? null))
         void this.start(createCloudRepo(session.user.id), session.user.email ?? null);
@@ -236,6 +242,18 @@ class Store {
     const { error } = await supabase().auth.signInWithOtp({
       email,
       options: { emailRedirectTo: window.location.origin },
+    });
+    if (error) throw error;
+  }
+
+  /** Leaves for Google's sign-in page; Supabase sends the user back here. */
+  async signInWithGoogle() {
+    const { error } = await supabase().auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+        queryParams: { prompt: 'select_account' },
+      },
     });
     if (error) throw error;
   }

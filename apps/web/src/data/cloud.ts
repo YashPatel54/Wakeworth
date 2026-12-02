@@ -11,8 +11,39 @@ export const cloudConfigured = Boolean(URL && KEY);
 
 let client: SupabaseClient | null = null;
 export function supabase(): SupabaseClient {
-  if (!client) client = createClient(URL!, KEY!);
+  if (!client)
+    client = createClient(URL!, KEY!, {
+      // PKCE: the sign-in result comes back as a one-time ?code= that only this
+      // browser can redeem (used for both Google and email links).
+      auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true },
+    });
   return client;
+}
+
+/** Remove the one-time ?code= (or an error) from the address after a sign-in redirect. */
+export function cleanAuthParams() {
+  const url = new window.URL(window.location.href);
+  let changed = false;
+  for (const p of ['code', 'error', 'error_code', 'error_description']) {
+    if (url.searchParams.has(p)) {
+      url.searchParams.delete(p);
+      changed = true;
+    }
+  }
+  if (changed) {
+    try {
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** A sign-in error Supabase put in the address, e.g. if Google sign-in was cancelled. */
+export function authErrorFromUrl(): string | null {
+  const url = new window.URL(window.location.href);
+  const hash = new URLSearchParams(url.hash.slice(1));
+  return url.searchParams.get('error_description') ?? hash.get('error_description');
 }
 
 /** How far back history is loaded (enough for month insights and streaks). */
