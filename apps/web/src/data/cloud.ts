@@ -198,6 +198,27 @@ export function createCloudRepo(userId: string): Repo {
       }
     },
 
+    async saveSummaries(rows) {
+      if (!rows.length) return;
+      check(
+        await db.from('day_summaries').upsert(
+          rows.map((r) => ({
+            user_id: userId,
+            date: r.date,
+            score: r.score,
+            critical: r.critical,
+            adherence: r.adherence,
+            sleep: r.sleep,
+            focus: r.focus,
+            saved: r.saved,
+            borrowed: r.borrowed,
+            debt: r.debt,
+            critical_missed: r.criticalMissed,
+          })),
+        ),
+      );
+    },
+
     subscribe(onChange) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const channel = db

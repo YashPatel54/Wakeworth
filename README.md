@@ -14,7 +14,9 @@ streaks shows how the week went.
 | `packages/core` — rules engine | Done: plan, time bank, borrowing, time debt, Focus Score, sleep, streaks, reminders (36 tests) |
 | `apps/web` — React PWA | Done: onboarding, Today, Plan (template, this week, next week, vacation days), Insights (week and month), Settings, sleep logging, in-app alerts. Runs in local mode or synced through Supabase |
 | `supabase/` — database and sync | Done: schema, row-level security, one-timer-per-user index, live sync |
-| Server push notifications, end-of-day job | Next |
+| Reminders when the app is closed | Done: `reminders` edge function on a 1-minute schedule, web push, service worker |
+| Daily summaries | Done: the app saves each finished day's score and bank numbers |
+| Pinned start times, Google/Apple sign-in | Next |
 | `apps/mobile` — Expo app | Later |
 
 ## Repo layout
@@ -24,7 +26,9 @@ wakeworth/
   packages/core/   rules engine + tests (plain TypeScript, no dependencies)
   apps/web/        React PWA (Vite + TypeScript)
   apps/mobile/     Expo app (later)
-  supabase/        database migrations
+  supabase/
+    migrations/    database schema and the reminders schedule
+    functions/     reminders edge function (+ shared rules in _shared/)
   docs/            spec summary and decisions
 ```
 
@@ -55,6 +59,33 @@ the browser. Settings → "Load" fills it with a sample week to explore.
    runs (`http://localhost:5173` while developing).
 5. Restart `npm run dev`. You'll sign in with an emailed link, and timers sync
    live across every device signed in to the same account.
+
+### Turn on reminders when the app is closed (optional)
+
+Needs the Supabase setup above and the [Supabase CLI](https://supabase.com/docs/guides/cli).
+
+1. Make a key pair: `npx web-push generate-vapid-keys`.
+2. Put the **public** key in `apps/web/.env.local` as `VITE_VAPID_PUBLIC_KEY`.
+3. Pick any long random string as a cron secret, then set the function's secrets:
+   ```bash
+   supabase link --project-ref <your-project-ref>
+   supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> \
+     VAPID_SUBJECT=mailto:<your-email> CRON_SECRET=<random-string>
+   supabase functions deploy reminders
+   ```
+4. Run `supabase/migrations/20261202000000_reminders.sql` (or `supabase db push`),
+   then store two values in Vault from the SQL Editor so the schedule can call
+   the function:
+   ```sql
+   select vault.create_secret('https://<your-project-ref>.supabase.co', 'wakeworth_project_url');
+   select vault.create_secret('<the same random-string>', 'wakeworth_cron_secret');
+   ```
+5. In the app, Settings → Notifications → **Turn on** on each device. On iPhone,
+   add Wakeworth to the Home Screen first (iOS 16.4 or later).
+
+Each reminder is sent once per device: 5 minutes left, time's up, "still
+going?", day running out, bedtime wind-down (30 minutes before) and the
+weekly review (last day of the week from 6 PM).
 
 ### Deploy
 

@@ -76,10 +76,26 @@ export type Mutation =
   | { type: 'settingsPut'; settings: Settings }
   | { type: 'replaceAll'; data: AppData };
 
+/** A finished day's final numbers, kept for history. */
+export interface DaySummary {
+  date: ISODate;
+  score: number;
+  critical: number;
+  adherence: number;
+  sleep: number;
+  focus: number;
+  saved: number;
+  borrowed: number;
+  debt: number;
+  criticalMissed: number;
+}
+
 export interface Repo {
   kind: 'local' | 'cloud';
   load(): Promise<AppData>;
   write(mutations: Mutation[]): Promise<void>;
+  /** Store final numbers for finished days (cloud only). */
+  saveSummaries?(rows: DaySummary[]): Promise<void>;
   /** Calls back when data changed elsewhere (another tab or device). */
   subscribe(onChange: () => void): () => void;
 }

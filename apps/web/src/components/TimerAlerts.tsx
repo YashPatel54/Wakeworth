@@ -23,16 +23,15 @@ import {
 } from '../lib/derive';
 import { fmt } from '../lib/format';
 import { closeSheet, openSheet, sheetOpen } from './ui';
+import { serverPushOn, showLocalNotification } from '../lib/push';
 
-/** Show an in-app toast, and a system notification when the app is in the background. */
+/**
+ * Show an in-app toast. When the app is in the background, also show a system
+ * notification, unless the server is already sending this device reminders.
+ */
 export function notify(text: string) {
   store.toast(text);
-  try {
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted')
-      new Notification('Wakeworth', { body: text, icon: '/icon.svg' });
-  } catch {
-    /* notifications unavailable */
-  }
+  if (document.hidden && !serverPushOn()) void showLocalNotification('Wakeworth', text).catch(() => {});
 }
 
 interface SessionFlags {

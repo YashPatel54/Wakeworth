@@ -5,7 +5,8 @@ import { createLocalRepo } from './local';
 import { applyAll } from './mutations';
 import { PRESETS, presetToData, sampleData } from './templates';
 import { EMPTY_DATA, type AppData, type AppTask, type Mutation, type Repo, type Settings, type StoredSession } from './types';
-import { localISODate, runningSession, splitByDay } from '../lib/derive';
+import { finishedDaySummaries, localISODate, runningSession, splitByDay } from '../lib/derive';
+import { disableServerPush } from '../lib/push';
 import { newId } from '../lib/format';
 
 type Status = 'loading' | 'signedOut' | 'ready' | 'error';
@@ -77,6 +78,7 @@ class Store {
       const data = await repo.load();
       this.set({ status: 'ready', data, error: null });
       this.unsubscribe = repo.subscribe(() => void this.refresh());
+      if (repo.saveSummaries) void repo.saveSummaries(finishedDaySummaries(data, Date.now())).catch(() => {});
     } catch (e) {
       this.set({ status: 'error', error: (e as Error).message });
     }
@@ -239,6 +241,8 @@ class Store {
   }
 
   async signOut() {
+    // Stop this device getting the signed-out account's reminders.
+    await disableServerPush().catch(() => {});
     await supabase().auth.signOut();
   }
 }

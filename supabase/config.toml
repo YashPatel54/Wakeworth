@@ -1,0 +1,6 @@
+# Only the settings Wakeworth relies on; the Supabase CLI fills in the rest.
+project_id = "wakeworth"
+
+[functions.reminders]
+# Called by pg_cron with a shared secret header, not a user's sign-in token.
+verify_jwt = false

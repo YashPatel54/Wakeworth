@@ -20,7 +20,7 @@ import {
   type Session,
   type StreakDay,
 } from '@wakeworth/core';
-import type { AppData, AppTask, StoredSession } from '../data/types';
+import type { AppData, AppTask, DaySummary, StoredSession } from '../data/types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -166,6 +166,32 @@ export function streakFrom(records: DayRecord[], data: AppData) {
     .filter((r) => !r.live)
     .map((r) => ({ date: r.date, score: r.score?.score ?? null, vacation: r.vacation }));
   return computeStreak(days, data.settings.weekStart);
+}
+
+/** Final numbers for recent days whose bedtime has passed. */
+export function finishedDaySummaries(data: AppData, now: number, days = 8): DaySummary[] {
+  const out: DaySummary[] = [];
+  const weeks = new Map<string, WeekView>();
+  for (const r of history(data, now, days + 1)) {
+    if (!r.score || bedtimeInstant(r.date, data.settings.bedtime) > now) continue;
+    const key = weekDates(r.date, data.settings.weekStart)[0]!;
+    let week = weeks.get(key);
+    if (!week) weeks.set(key, (week = weekView(data, r.date, now)));
+    const b = week.bank.byDate[r.date];
+    out.push({
+      date: r.date,
+      score: r.score.score,
+      critical: r.score.critical,
+      adherence: r.score.adherence,
+      sleep: r.score.sleep,
+      focus: r.score.focus,
+      saved: b?.saved ?? 0,
+      borrowed: b?.borrowed ?? 0,
+      debt: b?.debt ?? 0,
+      criticalMissed: b?.criticalMissed ?? 0,
+    });
+  }
+  return out;
 }
 
 /** Planned minutes of Critical tasks not yet done today. */

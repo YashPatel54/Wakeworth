@@ -67,3 +67,16 @@ describe('hours inputs', () => {
     expect(fromHours('30')).toBe(1440);
   });
 });
+
+describe('finishedDaySummaries', () => {
+  it('summarises only days whose bedtime has passed', async () => {
+    const { finishedDaySummaries } = await import('../src/lib/derive');
+    const d = applyAll(base(), [
+      { type: 'sessionsPut', sessions: [{ id: 's', taskId: 'study', date: MON, start: atLocalTime(MON, '09:00'), end: atLocalTime(MON, '11:00'), source: 'timer' }] },
+    ]);
+    expect(finishedDaySummaries(d, atLocalTime(MON, '22:00'))).toEqual([]);
+    const rows = finishedDaySummaries(d, atLocalTime(MON, '23:30'));
+    expect(rows.map((r) => r.date)).toEqual([MON]);
+    expect(rows[0]!.critical).toBe(1);
+  });
+});

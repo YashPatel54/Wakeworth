@@ -4,6 +4,13 @@ import { store, useStore } from '../data/store';
 import type { Settings as SettingsT } from '../data/types';
 import { fmt } from '../lib/format';
 import { openSheet } from '../components/ui';
+import {
+  disableServerPush,
+  enableNotifications,
+  notificationsSupported,
+  serverPushAvailable,
+  serverPushOn,
+} from '../lib/push';
 
 export const SLEEP_OPTIONS = [360, 390, 420, 450, 480, 510, 540];
 export const BUFFER_OPTIONS = [0, 30, 60, 90, 120, 150, 180];
@@ -45,7 +52,11 @@ export function SettingsFields({ value, onChange }: { value: SettingsT; onChange
 
 export function Settings() {
   const { data, mode, email } = useStore();
-  const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'));
+  const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>(() =>
+    notificationsSupported ? Notification.permission : 'unsupported',
+  );
+  const [pushOn, setPushOn] = useState(serverPushOn);
+  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
   return (
@@ -60,21 +71,50 @@ export function Settings() {
           <span>
             Notifications
             <span className="meta block">
-              {perm === 'granted'
-                ? 'On while Wakeworth is open in a tab or installed.'
-                : perm === 'denied'
-                  ? 'Blocked in your browser settings.'
-                  : perm === 'unsupported'
-                    ? 'Not supported here. On iPhone, add Wakeworth to your Home Screen first.'
-                    : 'Get timer and day-running-out alerts.'}
+              {perm === 'denied'
+                ? 'Blocked in your browser settings.'
+                : perm === 'unsupported'
+                  ? 'Not supported here. On iPhone, add Wakeworth to your Home Screen first.'
+                  : perm === 'granted' && pushOn
+                    ? 'On. Reminders reach this device even when Wakeworth is closed.'
+                    : perm === 'granted'
+                      ? serverPushAvailable
+                        ? 'Only while Wakeworth is open. Turn on to get them when it is closed too.'
+                        : 'On while Wakeworth is open in a tab or installed.'
+                      : 'Timer, bedtime and day-running-out reminders.'}
             </span>
           </span>
-          {perm === 'default' && (
+          {perm !== 'denied' && perm !== 'unsupported' && !(perm === 'granted' && (pushOn || !serverPushAvailable)) && (
             <button
               className="btn primary"
-              onClick={async () => setPerm(await Notification.requestPermission())}
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setPerm(await enableNotifications());
+                  setPushOn(serverPushOn());
+                } catch (e) {
+                  store.toast((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
             >
               Turn on
+            </button>
+          )}
+          {perm === 'granted' && pushOn && (
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                await disableServerPush().catch(() => {});
+                setPushOn(false);
+                setBusy(false);
+              }}
+            >
+              Turn off
             </button>
           )}
         </div>
