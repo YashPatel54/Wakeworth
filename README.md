@@ -12,8 +12,9 @@ streaks shows how the week went.
 | Part | State |
 | --- | --- |
 | `packages/core` — rules engine | Done: plan, time bank, borrowing, time debt, Focus Score, sleep, streaks, reminders (36 tests) |
-| `apps/web` — React PWA | Next |
-| `supabase/` — auth, database, sync, notifications | Next |
+| `apps/web` — React PWA | Done: onboarding, Today, Plan (template, this week, next week, vacation days), Insights (week and month), Settings, sleep logging, in-app alerts. Runs in local mode or synced through Supabase |
+| `supabase/` — database and sync | Done: schema, row-level security, one-timer-per-user index, live sync |
+| Server push notifications, end-of-day job | Next |
 | `apps/mobile` — Expo app | Later |
 
 ## Repo layout
@@ -21,9 +22,9 @@ streaks shows how the week went.
 ```
 wakeworth/
   packages/core/   rules engine + tests (plain TypeScript, no dependencies)
-  apps/web/        React PWA (coming)
+  apps/web/        React PWA (Vite + TypeScript)
   apps/mobile/     Expo app (later)
-  supabase/        migrations, edge functions, seed data (coming)
+  supabase/        database migrations
   docs/            spec summary and decisions
 ```
 
@@ -33,9 +34,33 @@ Requires Node 20+.
 
 ```bash
 npm install
-npm test          # run the core test suite
+npm run dev       # web app at http://localhost:5173
+npm test          # core and web test suites
 npm run typecheck
+npm run build     # production build in apps/web/dist
 ```
+
+With no Supabase keys the app runs in **local mode**: no sign-in, data stays in
+the browser. Settings → "Load" fills it with a sample week to explore.
+
+### Turn on accounts and sync (Supabase)
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In its **SQL Editor**, paste and run
+   `supabase/migrations/20261201000000_init.sql` (or run `supabase db push` with
+   the Supabase CLI linked to the project).
+3. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in the
+   project URL and anon key from **Project Settings → API**.
+4. In **Authentication → URL Configuration**, set the Site URL to where the app
+   runs (`http://localhost:5173` while developing).
+5. Restart `npm run dev`. You'll sign in with an emailed link, and timers sync
+   live across every device signed in to the same account.
+
+### Deploy
+
+On Vercel or Netlify, import the repo, set the root directory to `apps/web`,
+build command `npm run build`, output `dist`, and add the two `VITE_SUPABASE_*`
+variables. Add the deployed URL to Supabase's redirect URLs.
 
 ## How the rules work
 
